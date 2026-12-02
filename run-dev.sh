@@ -55,7 +55,7 @@ trap 'exit 143' TERM
 
 (
   cd "$ROOT_DIR/backend"
-  exec sh ./mvnw clean spring-boot:run
+  ALGOVISTA_AUTH_LOCAL_GUEST_ENABLED=true sh ./mvnw clean spring-boot:run
 ) &
 backend_pid=$!
 
@@ -78,7 +78,7 @@ done
 
 (
   cd "$ROOT_DIR/frontend"
-  exec npm run dev -- --host 0.0.0.0
+  VITE_LOCAL_GUEST_ENABLED=true npm run dev -- --host 0.0.0.0
 ) &
 frontend_pid=$!
 

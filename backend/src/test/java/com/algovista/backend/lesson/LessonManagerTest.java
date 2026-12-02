@@ -39,11 +39,9 @@ class LessonManagerTest {
         Activity selectedActivity = new Activity(
                 16, 5, ActivityType.MULTIPLE_CHOICE, "Later", "Choose",
                 "{\"options\":[]}", List.of("A"), "", "", "");
-        when(repository.findProgress(USER_ID, LESSON_ID))
-                .thenReturn(Optional.of(new LessonRepository.Progress(2, ProgressStatus.IN_PROGRESS)));
         when(repository.findActivityAt(LESSON_ID, 5)).thenReturn(Optional.of(selectedActivity));
 
-        assertThat(manager.reviewActivity(USER_ID, LESSON_ID, 5))
+        assertThat(manager.reviewActivity(LESSON_ID, 5))
                 .isEqualTo(selectedActivity.toView());
         verify(repository, never()).advance(USER_ID, LESSON_ID, 1, 2, ProgressStatus.IN_PROGRESS);
         verify(repository, never()).resetProgress(USER_ID, LESSON_ID);
@@ -114,17 +112,14 @@ class LessonManagerTest {
 
     @Test
     void reviewRejectsNegativePositions() {
-        assertThatThrownBy(() -> manager.reviewActivity(USER_ID, LESSON_ID, -1))
+        assertThatThrownBy(() -> manager.reviewActivity(LESSON_ID, -1))
                 .isInstanceOf(ApiException.class)
                 .hasMessage("Activity position must be zero or greater");
     }
 
     @Test
     void selectedActivityMustExist() {
-        when(repository.findProgress(USER_ID, LESSON_ID))
-                .thenReturn(Optional.of(new LessonRepository.Progress(2, ProgressStatus.IN_PROGRESS)));
-
-        assertThatThrownBy(() -> manager.reviewActivity(USER_ID, LESSON_ID, 10))
+        assertThatThrownBy(() -> manager.reviewActivity(LESSON_ID, 10))
                 .isInstanceOf(ApiException.class)
                 .hasMessage("Activity not found");
     }

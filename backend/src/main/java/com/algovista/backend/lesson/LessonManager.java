@@ -42,14 +42,11 @@ public class LessonManager {
     }
 
     /** Returns an activity by its position without changing the learner's current position. */
-    public ActivityView reviewActivity(String userId, String lessonId, int position) {
+    public ActivityView reviewActivity(String lessonId, int position) {
         requireLesson(lessonId);
         if (position < 0) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Activity position must be zero or greater");
         }
-
-        repository.findProgress(userId, lessonId)
-                .orElseThrow(() -> new ApiException(HttpStatus.CONFLICT, "Lesson not started"));
 
         return repository.findActivityAt(lessonId, position)
                 .map(Activity::toView)

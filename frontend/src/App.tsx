@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { lessonApi } from "./api/lessonApi";
+import { lessonApi, type AuthStatus } from "./api/lessonApi";
 import ActivityRenderer from "./components/ActivityRenderer";
 import type { ActivityView, Feedback, LessonSession, LessonSummary } from "./types/lesson";
 import "./index.css";
@@ -35,15 +35,27 @@ function Progress({ done, total }: { done: number; total: number }) {
 function LessonCard({
   lesson,
   index,
+  canStart,
+  authReady,
   onOpen,
 }: {
   lesson: LessonSummary;
   index: number;
+  canStart: boolean;
+  authReady: boolean;
   onOpen: (id: string, resume: boolean) => void;
 }) {
   const started = lesson.status !== "NOT_STARTED";
   const complete = lesson.status === "COMPLETED";
-  const action = complete ? "Review lesson" : started ? "Continue learning" : "Start learning";
+  const action = !authReady
+    ? "Checking sign-in…"
+    : !canStart
+    ? "Sign in to save progress"
+    : complete
+      ? "Review lesson"
+      : started
+        ? "Continue learning"
+        : "Start learning";
   const status = complete ? "Completed" : started ? "In progress" : "Not started";
 
   return (
@@ -61,7 +73,8 @@ function LessonCard({
       <button
         className="card-cta"
         type="button"
-        onClick={() => onOpen(lesson.id, started && !complete)}
+        disabled={!authReady}
+        onClick={() => onOpen(lesson.id, canStart && started && !complete)}
       >
         {action}
         <span aria-hidden="true">→</span>
@@ -72,6 +85,7 @@ function LessonCard({
 
 export default function App() {
   const [lessons, setLessons] = useState<LessonSummary[]>([]);
+  const [auth, setAuth] = useState<AuthStatus | null>(null);
   const [session, setSession] = useState<LessonSession | null>(null);
   const [selectedActivity, setSelectedActivity] = useState<ActivityView | null>(null);
   const [feedback, setFeedback] = useState<FeedbackState>(null);
@@ -94,6 +108,14 @@ export default function App() {
   useEffect(() => {
     let active = true;
 
+    lessonApi.auth()
+      .then((status) => {
+        if (active) setAuth(status);
+      })
+      .catch((requestError: unknown) => {
+        if (active) setError(errorText(requestError));
+      });
+
     lessonApi.list()
       .then((items) => {
         if (active) setLessons(items);
@@ -111,6 +133,17 @@ export default function App() {
   }, []);
 
   async function openLesson(id: string, resume: boolean) {
+    if (!auth?.authenticated) {
+      if (auth?.googleLoginEnabled) {
+        window.location.assign("/oauth2/authorization/google");
+      } else {
+        setError(
+          "Google sign-in is not configured. Run ./run-dev.sh for local guest access, or configure Google credentials in .env.",
+        );
+      }
+      return;
+    }
+
     setBusy(true);
     setError("");
     setFeedback(null);
@@ -191,6 +224,25 @@ export default function App() {
     }
   }
 
+  async function signOut() {
+    setBusy(true);
+    setError("");
+    try {
+      await lessonApi.logout();
+      setAuth((current) => current
+        ? { ...current, authenticated: false, guest: false, displayName: null, email: null }
+        : current);
+      setSession(null);
+      setSelectedActivity(null);
+      setFeedback(null);
+      await load();
+    } catch (requestError) {
+      setError(errorText(requestError));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   const activity = selectedActivity ?? session?.currentActivity;
   const isSelectedFromList = selectedActivity !== null;
   const complete =
@@ -212,10 +264,23 @@ export default function App() {
           </span>
         </button>
         <div className="top-right">
-          <span className="live-dot" aria-hidden="true" />
-          <span>Interactive learning</span>
-          <i aria-hidden="true" />
-          <span className="avatar" aria-hidden="true">A</span>
+          {auth?.authenticated ? (
+            <>
+              <span className="live-dot" aria-hidden="true" />
+              <span>{auth.guest ? "Local guest" : auth.displayName || auth.email || "Signed in"}</span>
+              {!auth.guest && (
+                <button className="auth-button" type="button" onClick={() => void signOut()}>
+                  Sign out
+                </button>
+              )}
+            </>
+          ) : auth?.googleLoginEnabled ? (
+            <a className="auth-button" href="/oauth2/authorization/google">
+              Sign in with Google
+            </a>
+          ) : (
+            <span>Browse lessons</span>
+          )}
         </div>
       </header>
 
@@ -248,6 +313,11 @@ export default function App() {
                 <span><b aria-hidden="true">✓</b> Helpful feedback</span>
                 <span><b aria-hidden="true">✓</b> Learn at your pace</span>
               </div>
+              {!auth?.authenticated && auth?.googleLoginEnabled && (
+                <a className="primary hero-signin" href="/oauth2/authorization/google">
+                  Sign in with Google to save progress
+                </a>
+              )}
             </div>
             <div className="hero-art" aria-hidden="true">
               <div className="art-ring" />
@@ -321,6 +391,8 @@ export default function App() {
                     key={lesson.id}
                     lesson={lesson}
                     index={index}
+                    canStart={auth?.authenticated === true}
+                    authReady={auth !== null}
                     onOpen={(id, resume) => void openLesson(id, resume)}
                   />
                 ))}
