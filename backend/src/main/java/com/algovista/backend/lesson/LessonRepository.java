@@ -80,6 +80,20 @@ public class LessonRepository {
                 .optional();
     }
 
+    public Optional<Activity> findActivityById(String lessonId, long activityId) {
+        return jdbc.sql("""
+                SELECT id, position, type, title, instruction,
+                       CAST(content AS text) AS content,
+                       answer, praise_message, clue_message, explanation
+                FROM activities
+                WHERE lesson_id = :lessonId AND id = :activityId
+                """)
+                .param("lessonId", lessonId)
+                .param("activityId", activityId)
+                .query(LessonRepository::mapActivity)
+                .optional();
+    }
+
     public Optional<Progress> findProgress(String userId, String lessonId) {
         return jdbc.sql("""
                 SELECT current_position, status FROM user_progress

@@ -4,6 +4,7 @@ import com.algovista.backend.config.ApiException;
 import com.algovista.backend.lesson.LessonManager;
 import com.algovista.backend.lesson.LessonSession;
 import com.algovista.backend.lesson.LessonSummary;
+import com.algovista.backend.lesson.ActivityView;
 import com.algovista.backend.lesson.SubmitRequest;
 import com.algovista.backend.lesson.SubmitResponse;
 import java.util.List;
@@ -43,6 +44,12 @@ public class LessonController {
     @GetMapping("/{lessonId}/session")
     public LessonSession session(@RequestHeader("X-User-Id") String userId, @PathVariable String lessonId) {
         return lessonManager.resumeLesson(validUser(userId), lessonId);
+    }
+
+    @GetMapping("/{lessonId}/activities/{position}")
+    public ActivityView reviewActivity(@RequestHeader("X-User-Id") String userId,
+            @PathVariable String lessonId, @PathVariable int position) {
+        return lessonManager.reviewActivity(validUser(userId), lessonId, position);
     }
 
     @PostMapping("/{lessonId}/submit")

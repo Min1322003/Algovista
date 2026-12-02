@@ -41,6 +41,21 @@ public class LessonManager {
         return buildSession(userId, requireLesson(lessonId));
     }
 
+    /** Returns an activity by its position without changing the learner's current position. */
+    public ActivityView reviewActivity(String userId, String lessonId, int position) {
+        requireLesson(lessonId);
+        if (position < 0) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Activity position must be zero or greater");
+        }
+
+        repository.findProgress(userId, lessonId)
+                .orElseThrow(() -> new ApiException(HttpStatus.CONFLICT, "Lesson not started"));
+
+        return repository.findActivityAt(lessonId, position)
+                .map(Activity::toView)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Activity not found"));
+    }
+
     public LessonSession restartLesson(String userId, String lessonId) {
         LessonInfo lesson = requireLesson(lessonId);
         repository.createProgressIfAbsent(userId, lessonId);
@@ -57,33 +72,23 @@ public class LessonManager {
                 .orElseThrow(() -> new ApiException(HttpStatus.CONFLICT, "Lesson not started"));
 
         int total = repository.countActivities(lessonId);
-        int position = progress.currentPosition();
-        if (position >= total) {
-            throw new ApiException(HttpStatus.CONFLICT, "Lesson already completed");
-        }
-
-        Activity current = repository.findActivityAt(lessonId, position)
+        Activity current = repository.findActivityById(lessonId, request.activityId())
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Activity not found"));
-        if (current.id() != request.activityId()) {
-            throw new ApiException(HttpStatus.CONFLICT, "Not the current activity, reload the lesson");
-        }
 
         List<String> answer = request.answer() == null ? List.of() : request.answer();
         FeedbackResult result = feedbackAnalyzer.analyzeAnswer(current, answer);
 
-        int completed = position;
-        boolean lessonCompleted = false;
-        if (result.correct()) {
-            int next = position + 1;
-            lessonCompleted = next >= total;
-            ProgressStatus status = lessonCompleted ? ProgressStatus.COMPLETED : ProgressStatus.IN_PROGRESS;
-            if (!repository.advance(userId, lessonId, position, next, status)) {
+        int completed = Math.min(progress.currentPosition(), total);
+        if (result.correct() && current.position() == progress.currentPosition()) {
+            int next = progress.currentPosition() + 1;
+            ProgressStatus status = next >= total ? ProgressStatus.COMPLETED : ProgressStatus.IN_PROGRESS;
+            if (!repository.advance(userId, lessonId, progress.currentPosition(), next, status)) {
                 throw new ApiException(HttpStatus.CONFLICT, "Progress changed, reload the lesson");
             }
             completed = next;
         }
-        // Wrong answer: nothing is saved. The learner retries the same activity.
-        return new SubmitResponse(result, total, completed, lessonCompleted);
+        // Practice out of order without changing the learner's sequential progress.
+        return new SubmitResponse(result, total, completed, completed >= total);
     }
 
     private LessonSession buildSession(String userId, LessonInfo lesson) {

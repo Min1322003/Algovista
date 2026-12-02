@@ -1,4 +1,4 @@
-import type { LessonSession, LessonSummary, SubmitResponse } from "../types/lesson";
+import type { ActivityView, LessonSession, LessonSummary, SubmitResponse } from "../types/lesson";
 const API = (import.meta.env.VITE_API_BASE_URL || "/api/lessons").replace(/\/$/, "");
 function userId() {
   const key = "algovista_user_id";
@@ -26,6 +26,7 @@ export const lessonApi = {
   list:()=>request<LessonSummary[]>(""),
   start:(id:string)=>request<LessonSession>(`/${encodeURIComponent(id)}/start`,{method:"POST"}),
   session:(id:string)=>request<LessonSession>(`/${encodeURIComponent(id)}/session`),
+  reviewActivity:(id:string,position:number)=>request<ActivityView>(`/${encodeURIComponent(id)}/activities/${position}`),
   submit:(id:string,activityId:number,answer:string[])=>request<SubmitResponse>(`/${encodeURIComponent(id)}/submit`,{method:"POST",body:JSON.stringify({activityId,answer})}),
   restart:(id:string)=>request<LessonSession>(`/${encodeURIComponent(id)}/restart`,{method:"POST"}),
 };
