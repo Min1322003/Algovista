@@ -83,12 +83,8 @@ export default function ActivityRenderer({
 
       {isExplanation && (
         <div className="concept">
-          <h3>The idea behind Dijkstra</h3>
-          <p>
-            Dijkstra’s algorithm repeatedly visits the unvisited node with the
-            smallest known distance, then checks whether travelling through it
-            gives its neighbours a shorter path.
-          </p>
+          <h3>{content.conceptTitle || "Quick idea"}</h3>
+          {content.concept && <p>{content.concept}</p>}
           {content.steps?.map((step, index) => (
             <div className="step" key={step.title}>
               <b>{String(index + 1).padStart(2, "0")}</b>

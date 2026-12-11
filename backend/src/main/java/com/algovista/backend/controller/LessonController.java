@@ -7,6 +7,9 @@ import com.algovista.backend.lesson.LessonSummary;
 import com.algovista.backend.lesson.ActivityView;
 import com.algovista.backend.lesson.SubmitRequest;
 import com.algovista.backend.lesson.SubmitResponse;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotNull;
 import java.util.List;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -44,6 +47,13 @@ public class LessonController {
         return lessonManager.resumeLesson(currentUserService.requireUserId(authentication), lessonId);
     }
 
+    @PostMapping("/{lessonId}/seek")
+    public LessonSession seek(Authentication authentication, @PathVariable String lessonId,
+            @Valid @RequestBody SeekRequest request) {
+        return lessonManager.seekToActivity(
+                currentUserService.requireUserId(authentication), lessonId, request.position());
+    }
+
     @GetMapping("/{lessonId}/activities/{position}")
     public ActivityView reviewActivity(@PathVariable String lessonId, @PathVariable int position) {
         return lessonManager.reviewActivity(lessonId, position);
@@ -58,5 +68,8 @@ public class LessonController {
     @PostMapping("/{lessonId}/restart")
     public LessonSession restart(Authentication authentication, @PathVariable String lessonId) {
         return lessonManager.restartLesson(currentUserService.requireUserId(authentication), lessonId);
+    }
+
+    public record SeekRequest(@NotNull @Min(0) Integer position) {
     }
 }

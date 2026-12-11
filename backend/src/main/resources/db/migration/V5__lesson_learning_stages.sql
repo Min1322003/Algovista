@@ -1,0 +1,3 @@
+ALTER TABLE lessons
+    ADD COLUMN learning_stage VARCHAR(20) NOT NULL DEFAULT 'CONNECT'
+        CHECK (learning_stage IN ('CONNECT', 'EXPLORE', 'UNDERSTAND', 'REMEMBER', 'APPLY'));

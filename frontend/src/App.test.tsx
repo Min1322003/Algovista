@@ -11,6 +11,7 @@ vi.mock("./api/lessonApi", () => ({
     list: vi.fn(),
     start: vi.fn(),
     session: vi.fn(),
+    seek: vi.fn(),
     reviewActivity: vi.fn(),
     submit: vi.fn(),
     restart: vi.fn(),
@@ -22,6 +23,7 @@ const lesson: LessonSummary = {
   id: "dijkstra",
   title: "Shortest paths",
   description: "Explore a weighted graph.",
+  learningStage: "CONNECT",
   totalActivities: 2,
   completedActivities: 0,
   status: "NOT_STARTED",
@@ -53,6 +55,7 @@ const nextActivity: ActivityView = {
 const startedSession: LessonSession = {
   lessonId: "dijkstra",
   title: "Shortest paths",
+  learningStage: "CONNECT",
   status: "IN_PROGRESS",
   totalActivities: 2,
   completedActivities: 0,
@@ -81,6 +84,7 @@ describe("lesson progression", () => {
     vi.mocked(lessonApi.list).mockResolvedValue([lesson]);
     vi.mocked(lessonApi.start).mockResolvedValue(startedSession);
     vi.mocked(lessonApi.session).mockResolvedValue(progressedSession);
+    vi.mocked(lessonApi.seek).mockResolvedValue(startedSession);
     vi.mocked(lessonApi.submit).mockResolvedValue({
       result: {
         correct: true,
@@ -124,5 +128,26 @@ describe("lesson progression", () => {
     await user.click(await screen.findByRole("button", { name: /Sign in to save progress/ }));
 
     expect(screen.getByRole("alert").textContent).toContain("./run-dev.sh");
+  });
+
+  it("rewinds progress when a completed activity is selected", async () => {
+    const user = userEvent.setup();
+    vi.mocked(lessonApi.list).mockResolvedValue([{
+      ...lesson,
+      completedActivities: 1,
+      status: "IN_PROGRESS",
+    }]);
+    vi.mocked(lessonApi.start).mockResolvedValue(progressedSession);
+    render(<App />);
+
+    await user.click(await screen.findByRole("button", { name: /Continue learning/ }));
+    await screen.findByRole("heading", { name: nextActivity.title });
+    await user.click(screen.getByRole("button", {
+      name: `Open activity 1: ${firstActivity.title}, completed`,
+    }));
+
+    expect(await screen.findByRole("heading", { name: firstActivity.title })).toBeTruthy();
+    expect(lessonApi.seek).toHaveBeenCalledWith("dijkstra", 0);
+    expect(screen.queryByText(/SELECTED/)).toBeNull();
   });
 });

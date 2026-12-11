@@ -96,6 +96,11 @@ export const lessonApi = {
     request<LessonSession>(`${API}/${encodeURIComponent(id)}/start`, { method: "POST" }),
   session: (id: string) =>
     request<LessonSession>(`${API}/${encodeURIComponent(id)}/session`),
+  seek: (id: string, position: number) =>
+    request<LessonSession>(`${API}/${encodeURIComponent(id)}/seek`, {
+      method: "POST",
+      body: JSON.stringify({ position }),
+    }),
   reviewActivity: (id: string, position: number) =>
     request<ActivityView>(`${API}/${encodeURIComponent(id)}/activities/${position}`),
   submit: (id: string, activityId: number, answer: string[]) =>

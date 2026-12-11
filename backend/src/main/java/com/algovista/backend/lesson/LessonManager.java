@@ -41,6 +41,30 @@ public class LessonManager {
         return buildSession(userId, requireLesson(lessonId));
     }
 
+    public LessonSession seekToActivity(String userId, String lessonId, int position) {
+        LessonInfo lesson = requireLesson(lessonId);
+        if (position < 0) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Activity position must be zero or greater");
+        }
+
+        int total = repository.countActivities(lessonId);
+        if (position >= total) {
+            throw new ApiException(HttpStatus.NOT_FOUND, "Activity not found");
+        }
+
+        LessonRepository.Progress progress = repository.findProgress(userId, lessonId)
+                .orElseThrow(() -> new ApiException(HttpStatus.CONFLICT, "Lesson not started"));
+        if (position > progress.currentPosition()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Cannot move progress to an incomplete activity");
+        }
+        if (position < progress.currentPosition()
+                && !repository.seekProgress(userId, lessonId, progress.currentPosition(), position)) {
+            throw new ApiException(HttpStatus.CONFLICT, "Progress changed, reload the lesson");
+        }
+
+        return buildSession(userId, lesson);
+    }
+
     /** Returns an activity by its position without changing the learner's current position. */
     public ActivityView reviewActivity(String lessonId, int position) {
         requireLesson(lessonId);
@@ -101,7 +125,7 @@ public class LessonManager {
                         .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Activity not found"))
                         .toView();
 
-        return new LessonSession(lesson.id(), lesson.title(),
+        return new LessonSession(lesson.id(), lesson.title(), lesson.learningStage(),
                 done ? ProgressStatus.COMPLETED : ProgressStatus.IN_PROGRESS,
                 total, completed, current, repository.findActivityTitles(lesson.id()));
     }

@@ -14,7 +14,9 @@ On first run, the script creates `.env` from `.env.example` if needed, starts
 PostgreSQL, installs frontend dependencies when they are missing, then starts
 the Spring Boot API and Vite development server. Open
 [http://localhost:5173](http://localhost:5173). Spring Boot runs Flyway
-migrations, including the lesson seed, when it starts.
+migrations, including the refreshed lesson seed, when it starts. The script
+checks that the new introductory lesson is present before it starts the
+frontend.
 
 Press `Ctrl+C` to stop the API and frontend. PostgreSQL stays running so lesson
 progress is preserved. To stop the database too, run:
@@ -24,6 +26,28 @@ docker compose down
 ```
 
 The API is available at [http://localhost:8080](http://localhost:8080).
+
+## Learning path
+
+The Dijkstra course has nine bite-sized lessons grouped into the five learning
+stages:
+
+1. **Connect:** Plan a familiar campus trip before learning the algorithm.
+2. **Explore:** Step through Dijkstra with Previous, Next, and Reset controls.
+3. **Understand:** Turn places and roads into a graph, add travel times, and
+   improve a route when a cheaper one appears.
+4. **Remember:** Review the key rules with quick questions.
+5. **Apply:** Plan a final delivery route and complete small code snippets.
+
+Activities mix explanations, interactive graph selections, step-by-step
+exploration, multiple-choice questions, and code completion with distractor
+tokens. The two introductory lessons come before the original course content,
+and each has four short activities. Selecting a completed activity rewinds
+progress to that point so it can be completed again before continuing. The
+course is seeded automatically by Flyway. Existing progress is preserved when
+the seed is refreshed: learners with saved progress in the earlier course are
+carried past the new introductions, while untouched learners start at the
+beginning.
 
 ## Sign-in
 

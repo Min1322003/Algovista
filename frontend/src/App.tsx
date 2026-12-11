@@ -1,10 +1,24 @@
 import { useCallback, useEffect, useState } from "react";
 import { lessonApi, type AuthStatus } from "./api/lessonApi";
 import ActivityRenderer from "./components/ActivityRenderer";
-import type { ActivityView, Feedback, LessonSession, LessonSummary } from "./types/lesson";
+import type {
+  ActivityView,
+  Feedback,
+  LearningStage,
+  LessonSession,
+  LessonSummary,
+} from "./types/lesson";
 import "./index.css";
 
 type FeedbackState = { correct: boolean; feedback: Feedback } | null;
+
+const learningStages: { id: LearningStage; title: string; description: string }[] = [
+  { id: "CONNECT", title: "Connect", description: "Start with a familiar, real-world idea." },
+  { id: "EXPLORE", title: "Explore", description: "Experiment and watch the algorithm in action." },
+  { id: "UNDERSTAND", title: "Understand", description: "Build the concepts one step at a time." },
+  { id: "REMEMBER", title: "Remember", description: "Bring the key ideas back to mind." },
+  { id: "APPLY", title: "Apply", description: "Use what you learned to solve a new challenge." },
+];
 
 function errorText(error: unknown) {
   return error instanceof Error ? error.message : "Something went wrong. Please try again.";
@@ -166,6 +180,27 @@ export default function App() {
     setSelectedActivity(null);
     try {
       setSelectedActivity(await lessonApi.reviewActivity(session.lessonId, position));
+    } catch (requestError) {
+      setError(errorText(requestError));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function openActivity(position: number) {
+    if (!session || busy) return;
+    if (position >= session.completedActivities) {
+      await reviewActivity(position);
+      return;
+    }
+
+    setBusy(true);
+    setError("");
+    setFeedback(null);
+    setSelectedActivity(null);
+    try {
+      setSession(await lessonApi.seek(session.lessonId, position));
+      await load();
     } catch (requestError) {
       setError(errorText(requestError));
     } finally {
@@ -385,17 +420,35 @@ export default function App() {
                 </button>
               </div>
             ) : (
-              <div className="cards">
-                {lessons.map((lesson, index) => (
-                  <LessonCard
-                    key={lesson.id}
-                    lesson={lesson}
-                    index={index}
-                    canStart={auth?.authenticated === true}
-                    authReady={auth !== null}
-                    onOpen={(id, resume) => void openLesson(id, resume)}
-                  />
-                ))}
+              <div className="lesson-stages">
+                {learningStages.map((stage) => {
+                  const stageLessons = lessons.filter((lesson) => lesson.learningStage === stage.id);
+                  if (stageLessons.length === 0) return null;
+
+                  return (
+                    <section className="stage-group" key={stage.id} aria-labelledby={`stage-${stage.id}`}>
+                      <div className="stage-heading">
+                        <div>
+                          <span className="eyebrow">{stage.id}</span>
+                          <h3 id={`stage-${stage.id}`}>{stage.title}</h3>
+                        </div>
+                        <p>{stage.description}</p>
+                      </div>
+                      <div className="cards">
+                        {stageLessons.map((lesson) => (
+                          <LessonCard
+                            key={lesson.id}
+                            lesson={lesson}
+                            index={lessons.indexOf(lesson)}
+                            canStart={auth?.authenticated === true}
+                            authReady={auth !== null}
+                            onOpen={(id, resume) => void openLesson(id, resume)}
+                          />
+                        ))}
+                      </div>
+                    </section>
+                  );
+                })}
               </div>
             )}
           </section>
@@ -449,7 +502,7 @@ export default function App() {
                     aria-label={`Open activity ${index + 1}: ${title}${
                       index < session.completedActivities ? ", completed" : ""
                     }`}
-                    onClick={() => void reviewActivity(index)}
+                    onClick={() => void openActivity(index)}
                   >
                     <b aria-hidden="true">
                       {index < session.completedActivities

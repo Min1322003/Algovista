@@ -38,6 +38,29 @@ describe("lesson API security", () => {
     expect(options.credentials).toBe("same-origin");
   });
 
+  it("seeks to a completed activity with a CSRF-protected progress mutation", async () => {
+    fetchMock
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ token: "csrf-value", headerName: "X-CSRF-TOKEN" }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        text: async () => JSON.stringify({ lessonId: "dijkstra" }),
+      });
+
+    await lessonApi.seek("dijkstra", 2);
+
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      2,
+      "/api/lessons/dijkstra/seek",
+      expect.objectContaining({
+        method: "POST",
+        body: JSON.stringify({ position: 2 }),
+      }),
+    );
+  });
+
   it("generates a local identity when randomUUID is unavailable", () => {
     vi.stubGlobal("crypto", {
       getRandomValues: (bytes: Uint8Array) => {

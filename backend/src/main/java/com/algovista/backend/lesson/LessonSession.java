@@ -6,6 +6,7 @@ import java.util.List;
 public record LessonSession(
         String lessonId,
         String title,
+        LearningStage learningStage,
         ProgressStatus status,
         int totalActivities,
         int completedActivities,

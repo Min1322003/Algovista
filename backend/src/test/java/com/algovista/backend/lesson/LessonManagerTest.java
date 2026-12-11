@@ -31,7 +31,42 @@ class LessonManagerTest {
     @BeforeEach
     void setUp() {
         when(repository.findLesson(LESSON_ID))
-                .thenReturn(Optional.of(new LessonInfo(LESSON_ID, "Dijkstra", "")));
+                .thenReturn(Optional.of(new LessonInfo(LESSON_ID, "Dijkstra", "", LearningStage.EXPLORE)));
+    }
+
+    @Test
+    void seekingToCompletedActivityRewindsAndReturnsItAsCurrent() {
+        Activity targetActivity = new Activity(
+                14, 2, ActivityType.MULTIPLE_CHOICE, "Revisit", "Choose",
+                "{}", List.of("A"), "", "", "");
+        when(repository.countActivities(LESSON_ID)).thenReturn(10);
+        when(repository.findProgress(USER_ID, LESSON_ID))
+                .thenReturn(
+                        Optional.of(new LessonRepository.Progress(5, ProgressStatus.IN_PROGRESS)),
+                        Optional.of(new LessonRepository.Progress(2, ProgressStatus.IN_PROGRESS)));
+        when(repository.seekProgress(USER_ID, LESSON_ID, 5, 2)).thenReturn(true);
+        when(repository.findActivityAt(LESSON_ID, 2)).thenReturn(Optional.of(targetActivity));
+        when(repository.findActivityTitles(LESSON_ID)).thenReturn(List.of("One", "Two", "Revisit"));
+
+        assertThat(manager.seekToActivity(USER_ID, LESSON_ID, 2))
+                .satisfies(session -> {
+                    assertThat(session.completedActivities()).isEqualTo(2);
+                    assertThat(session.currentActivity()).isEqualTo(targetActivity.toView());
+                    assertThat(session.learningStage()).isEqualTo(LearningStage.EXPLORE);
+                });
+        verify(repository).seekProgress(USER_ID, LESSON_ID, 5, 2);
+    }
+
+    @Test
+    void seekingPastCompletedProgressIsRejected() {
+        when(repository.countActivities(LESSON_ID)).thenReturn(10);
+        when(repository.findProgress(USER_ID, LESSON_ID))
+                .thenReturn(Optional.of(new LessonRepository.Progress(2, ProgressStatus.IN_PROGRESS)));
+
+        assertThatThrownBy(() -> manager.seekToActivity(USER_ID, LESSON_ID, 3))
+                .isInstanceOf(ApiException.class)
+                .hasMessage("Cannot move progress to an incomplete activity");
+        verify(repository, never()).seekProgress(USER_ID, LESSON_ID, 2, 3);
     }
 
     @Test

@@ -22,7 +22,7 @@ public class LessonRepository {
 
     public List<LessonSummary> findSummaries(String userId) {
         return jdbc.sql("""
-                SELECT l.id, l.title, l.description,
+                SELECT l.id, l.title, l.description, l.learning_stage,
                        (SELECT count(*) FROM activities a WHERE a.lesson_id = l.id) AS total,
                        p.current_position, p.status
                 FROM lessons l
@@ -39,16 +39,22 @@ public class LessonRepository {
                             ? ProgressStatus.valueOf(rs.getString("status"))
                             : ProgressStatus.NOT_STARTED;
                     return new LessonSummary(rs.getString("id"), rs.getString("title"),
-                            rs.getString("description"), total, Math.min(position, total), status);
+                            rs.getString("description"),
+                            LearningStage.valueOf(rs.getString("learning_stage")),
+                            total, Math.min(position, total), status);
                 })
                 .list();
     }
 
     public Optional<LessonInfo> findLesson(String lessonId) {
-        return jdbc.sql("SELECT id, title, description FROM lessons WHERE id = :id AND published")
+        return jdbc.sql("""
+                SELECT id, title, description, learning_stage
+                FROM lessons WHERE id = :id AND published
+                """)
                 .param("id", lessonId)
                 .query((rs, i) -> new LessonInfo(rs.getString("id"), rs.getString("title"),
-                        rs.getString("description")))
+                        rs.getString("description"),
+                        LearningStage.valueOf(rs.getString("learning_stage"))))
                 .optional();
     }
 
@@ -127,6 +133,21 @@ public class LessonRepository {
                 """)
                 .param("newPosition", newPosition)
                 .param("status", newStatus.name())
+                .param("userId", userId)
+                .param("lessonId", lessonId)
+                .param("expected", expectedPosition)
+                .update();
+        return rows == 1;
+    }
+
+    public boolean seekProgress(String userId, String lessonId, int expectedPosition, int newPosition) {
+        int rows = jdbc.sql("""
+                UPDATE user_progress
+                SET current_position = :newPosition, status = 'IN_PROGRESS', updated_at = now()
+                WHERE user_id = :userId AND lesson_id = :lessonId
+                  AND current_position = :expected
+                """)
+                .param("newPosition", newPosition)
                 .param("userId", userId)
                 .param("lessonId", lessonId)
                 .param("expected", expectedPosition)

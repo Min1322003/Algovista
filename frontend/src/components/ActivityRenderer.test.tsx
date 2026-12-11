@@ -103,4 +103,61 @@ describe("interactive activities", () => {
     fireEvent.click(screen.getByRole("button", { name: /Check answer/ }));
     expect(onSubmit).toHaveBeenCalledWith(["B"]);
   });
+
+  it("allows a learner to choose a distractor token in a code challenge", () => {
+    const onSubmit = vi.fn();
+    const activity: ActivityView = {
+      id: 23,
+      position: 2,
+      type: "CODE_COMPLETION",
+      title: "Complete the condition",
+      instruction: "Choose the operator that keeps a cheaper route.",
+      content: {
+        lines: [{ text: "candidate " }, { blank: true }],
+        tokens: [
+          { id: "less-than", text: "<" },
+          { id: "equal", text: "==" },
+          { id: "greater-than", text: ">" },
+        ],
+      },
+    };
+
+    render(
+      <ActivityRenderer
+        activity={activity}
+        disabled={false}
+        onSubmit={onSubmit}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "==" }));
+    fireEvent.click(screen.getByRole("button", { name: /Check answer/ }));
+
+    expect(onSubmit).toHaveBeenCalledWith(["equal"]);
+  });
+
+  it("shows the lesson-specific concept text", () => {
+    const activity: ActivityView = {
+      id: 24,
+      position: 0,
+      type: "EXPLANATION",
+      title: "A route is more than its first street",
+      instruction: "Compare complete trips.",
+      content: {
+        conceptTitle: "Count every street",
+        concept: "Add each street before comparing the trips.",
+      },
+    };
+
+    render(
+      <ActivityRenderer
+        activity={activity}
+        disabled={false}
+        onSubmit={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByRole("heading", { name: "Count every street" })).toBeTruthy();
+    expect(screen.getByText("Add each street before comparing the trips.")).toBeTruthy();
+  });
 });
